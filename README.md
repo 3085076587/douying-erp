@@ -9,11 +9,11 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 copy .env.example .env
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --port 8002
 ```
 
-- 接口文档：http://127.0.0.1:8000/docs
-- 健康检查：http://127.0.0.1:8000/api/health
+- 接口文档：http://127.0.0.1:8002/docs
+- 健康检查：http://127.0.0.1:8002/api/health
 
 ## 目录
 

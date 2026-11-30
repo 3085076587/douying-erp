@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/static/css/pages/violations.css?v=5">
     <link rel="stylesheet" href="/static/css/pages/compensates.css?v=1">
     <link rel="stylesheet" href="/static/css/pages/center.css?v=26">
+    <link rel="stylesheet" href="/static/css/pages/shopdata.css?v=6">
 </head>
 <body>
 <div class="layout">
@@ -28,6 +29,10 @@
             <a class="nav-item nav-sub" data-view="center" data-section="center" href="javascript:void(0)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 16v-5"/><path d="M12 16V8"/><path d="M16 16v-3"/></svg>
                 <span>数据总览</span>
+            </a>
+            <a class="nav-item nav-sub" data-view="shopdata" data-section="stores" href="javascript:void(0)">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>
+                <span>店铺数据</span>
             </a>
             <div class="nav-group-title hidden" id="nav-fund-title">资金结算</div>
             <a class="nav-item nav-sub hidden" data-view="fund-account" data-section="fund" href="javascript:void(0)">
@@ -488,6 +493,66 @@
                     </div>
                 </div>
             </section>
+            <!-- 店铺数据：版式和数据中心一致（筛选栏 + 页签 + data-table，每个店铺一行）；
+                 固定范围走 Redis，自定义时间现拉抖店 -->
+            <section class="view" id="view-shopdata">
+                <div class="panel center-panel">
+                    <div class="center-toolbar">
+                        <select id="sd-shop" title="选择店铺"><option value="0">全部店铺</option></select>
+                        <select id="sd-preset" title="时间范围">
+                            <option value="today">今天</option>
+                            <option value="yesterday">昨天</option>
+                            <option value="last7" selected>近7天</option>
+                            <option value="last30">近30天</option>
+                            <option value="custom">自定义</option>
+                        </select>
+                        <input id="sd-start" type="date" disabled>
+                        <span class="center-date-sep">至</span>
+                        <input id="sd-end" type="date" disabled>
+                        <button class="btn btn-primary" id="sd-query" type="button">查询</button>
+                    </div>
+                    <p class="form-hint center-note" id="sd-note">口径同抖店「店铺数据」页：「今天」是实时数据；其余范围最晚到昨天，近 7 天 = 前 8 天 ~ 昨天。今天 / 昨天 / 近 7 天 / 近 30 天的数据由定时任务每小时写入缓存，选择时直接读；选「自定义」才向抖店现拉。</p>
+                    <div class="center-summary-box" id="sd-summary-box">
+                        <p class="center-summary-line" id="sd-summary"></p>
+                    </div>
+                    <div class="center-tabs">
+                        <button class="center-tab active" type="button" data-shopdata-tab="consult">咨询接待</button>
+                        <button class="center-tab" type="button" data-shopdata-tab="service">服务响应</button>
+                        <button class="center-tab" type="button" data-shopdata-tab="sales">销售转化</button>
+                    </div>
+                    <div id="sd-progress" class="center-progress hidden">
+                        <div class="center-progress-row">
+                            <span class="center-spinner"></span>
+                            <span id="sd-progress-text">正在拉取…</span>
+                        </div>
+                        <div class="enter-track center-track"><div id="sd-bar"></div></div>
+                    </div>
+                    <div class="center-pane" id="shopdata-pane-consult" data-shopdata-pane="consult">
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead id="sd-head-consult"></thead>
+                                <tbody id="sd-body-consult"><tr><td colspan="5" class="empty">打开后加载</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="center-pane hidden" id="shopdata-pane-service" data-shopdata-pane="service">
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead id="sd-head-service"></thead>
+                                <tbody id="sd-body-service"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="center-pane hidden" id="shopdata-pane-sales" data-shopdata-pane="sales">
+                        <div class="table-wrap">
+                            <table class="data-table">
+                                <thead id="sd-head-sales"></thead>
+                                <tbody id="sd-body-sales"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </section>
             <section class="view" id="view-members">
                 <div class="panel">
                     <div class="toolbar">
@@ -696,13 +761,14 @@
 </div>
 <div class="toast hidden" id="toast"></div>
 <script src="/static/js/common.js"></script>
-<script src="/static/js/dashboard/core.js?v=14"></script>
+<script src="/static/js/dashboard/core.js?v=16"></script>
 <script src="/static/js/dashboard/stores.js?v=14"></script>
 <script src="/static/js/dashboard/accounts.js?v=12"></script>
 <script src="/static/js/dashboard/invoices.js?v=2"></script>
 <script src="/static/js/dashboard/compensates.js?v=3"></script>
 <script src="/static/js/dashboard/violations.js?v=21"></script>
 <script src="/static/js/dashboard/center.js?v=58"></script>
+<script src="/static/js/dashboard/shopdata.js?v=11"></script>
 <script src="/static/js/dashboard/members.js?v=3"></script>
 </body>
 </html>

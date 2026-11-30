@@ -1,0 +1,65 @@
+/* 店铺数据：版式沿用数据中心的 center-toolbar / center-tabs / data-table，这里只放本页自己的部分。 */
+
+/* 和数据中心一样：面板撑满可视高度，内容区自己滚动 */
+#view-shopdata.view.active {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - 96px);
+    min-height: 320px;
+}
+#view-shopdata .center-panel {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+#view-shopdata .center-toolbar,
+#view-shopdata .center-note,
+#view-shopdata .center-summary-box,
+#view-shopdata .center-tabs,
+#view-shopdata .center-progress { flex-shrink: 0; }
+
+/* 店铺下拉不限 160px，店名看得全 */
+#sd-shop { max-width: 240px; }
+
+#view-shopdata .center-note { margin: 8px 0 0; }
+#view-shopdata .center-summary-box { display: block; margin-top: 4px; }
+#view-shopdata .center-progress { padding: 20px 16px 8px; }
+
+#view-shopdata .center-pane { padding-top: 0; }
+#view-shopdata .center-pane:not(.hidden) {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+}
+#view-shopdata .center-pane .table-wrap {
+    flex: 1;
+    min-height: 160px;
+    overflow: auto;
+}
+#view-shopdata .table-wrap thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: #fff;
+}
+#view-shopdata .data-table th,
+#view-shopdata .data-table td { vertical-align: middle; }
+#view-shopdata .center-pane.is-loading .table-wrap { opacity: 0.45; pointer-events: none; }
+
+/* 汇总行（全部店铺）：店名加粗，底下一道线重一点 */
+#view-shopdata tr.sd-summary .center-shop-value { font-size: 14px; }
+#view-shopdata tr.sd-summary th,
+#view-shopdata tr.sd-summary td { background: #fafaf9; border-bottom: 2px solid var(--border); }
+#view-shopdata tr.sd-summary .center-home-id { color: var(--text-secondary); }
+
+/* 环比小字：涨红跌绿 */
+.sd-change { margin-top: 2px; color: #888; font-size: 12px; font-weight: 400; white-space: nowrap; }
+.sd-change.up { color: #dc2626; }
+.sd-change.down { color: #16a34a; }
+.sd-change-none { margin-top: 2px; color: #bbb; font-size: 12px; font-weight: 400; white-space: nowrap; }
+
+/* 没拉到 / 掉线的店：格子里的灰字 */
+.sd-cell-empty { color: #bbb; }

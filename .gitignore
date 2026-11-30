@@ -12,3 +12,4 @@ __pycache__/
 .cursor/skills/
 *.log
 logs/
+.workbuddy/

@@ -109,11 +109,11 @@ async function pageRun(action, payload) {
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const norm = (s) => String(s || "").replace(/[\u200b\u00a0\s]/g, "").replace(/／/g, "/");
   const text = () => String((document.body && document.body.innerText) || "");
-  const skip = /^(店铺信息|切换组织\/店铺|退出|返回|管理|更多|查看|收起导航|请选择店铺|选择店铺|正常营业|已关店|已清退|营业中|主账号|子账号)$/;
-  const bareShop = /^(正常营业|已关店|已清退|营业中|停业整顿|个体店|企业店|旗舰店|专卖店|专营店|官方店|个人店|抖店工作台|登录中)$/;
+  const skip = /^(店铺信息|切换组织\/店铺|退出|返回|管理|更多|查看|收起导航|请选择店铺|选择店铺|正常营业|暂停营业|已关店|已清退|营业中|主账号|子账号)$/;
+  const bareShop = /^(正常营业|暂停营业|已关店|已清退|营业中|停业整顿|个体店|企业店|旗舰店|专卖店|专营店|官方店|个人店|抖店工作台|登录中)$/;
   const shopType = /(个体|企业|旗舰|专卖|专营|官方|个人)店/;
   const headerJunk = /通知中心|飞鸽|下载|更多|搜索|学习中心|服务市场|电商罗盘|精选联盟|巨量|获取凭证|快速发布|去发品|发图文|无货源/;
-  const badgeBits = /(个体店|企业店|旗舰店|专卖店|专营店|官方店|个人店|正常营业|已关店|已清退|营业中|停业整顿|子账号|主账号|抖店工作台|登录中)/g;
+  const badgeBits = /(个体店|企业店|旗舰店|专卖店|专营店|官方店|个人店|正常营业|暂停营业|已关店|已清退|营业中|停业整顿|子账号|主账号|抖店工作台|登录中)/g;
   const nameLine = (value) => {
     const clean = norm(value);
     if (!clean || clean.length < 2 || clean.length > 32) return false;
@@ -186,9 +186,28 @@ async function pageRun(action, payload) {
     }
     return found;
   };
+  const shopNameNode = () => {
+    let found = null;
+    let best = Infinity;
+    for (const el of document.querySelectorAll('[class*="index_userName__"]')) {
+      if (!vis(el)) continue;
+      const title = norm(el.getAttribute("title") || "");
+      const blob = title || norm(el.innerText || "");
+      if (!blob || blob.length < 2 || blob.length > 40) continue;
+      if (!/[\u4e00-\u9fa5A-Za-z]/.test(blob)) continue;
+      const r = el.getBoundingClientRect();
+      const score = r.top * 10000 - r.left;
+      if (score < best) {
+        found = el;
+        best = score;
+      }
+    }
+    return found;
+  };
   const headerName = () => {
-    const named = nameIn(headerBlock());
-    return named ? norm(named.innerText || "") : "";
+    const named = shopNameNode() || nameIn(headerBlock());
+    if (!named) return "";
+    return norm(named.getAttribute("title") || named.innerText || "");
   };
 
   const press = async (el) => {
@@ -309,7 +328,7 @@ async function pageRun(action, payload) {
   }
 
   const accountChip = () => {
-    const named = nameIn(headerBlock());
+    const named = shopNameNode() || nameIn(headerBlock());
     if (!named) return null;
     const link = named.closest && named.closest("a");
     const href = link ? (link.getAttribute("href") || "") : "";

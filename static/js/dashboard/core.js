@@ -4,8 +4,8 @@
     var API_BASE = "/api/v1";
     var TOKEN_KEY = "erp_access_token";
     var NAME_KEY = "erp_display_name";
-    var TITLES = { stores: "店铺列表", "fund-account": "账户中心", invoices: "发票管理", compensates: "账单赔付", violations: "违规与预警", center: "数据中心", members: "成员管理" };
-    var SECTION_OF = { stores: "stores", violations: "violation", center: "center", "fund-account": "fund", invoices: "fund", compensates: "fund" };
+    var TITLES = { stores: "店铺列表", "fund-account": "账户中心", invoices: "发票管理", compensates: "账单赔付", violations: "违规与预警", center: "数据中心", shopdata: "店铺数据", members: "成员管理" };
+    var SECTION_OF = { stores: "stores", violations: "violation", center: "center", shopdata: "stores", "fund-account": "fund", invoices: "fund", compensates: "fund" };
     var accessReady = false;
     var accessSections = [];
     var canManageMembers = false;
@@ -145,6 +145,7 @@
         if (name === "compensates" && window.Dash.loadCompensates) window.Dash.loadCompensates();
         if (name === "violations" && window.Vio && window.Vio.load) window.Vio.load();
         if (name === "center" && window.Dash.loadCenter) window.Dash.loadCenter();
+        if (name === "shopdata" && window.ShopData && window.ShopData.load) window.ShopData.load();
         if (name === "members" && window.Dash.pages && window.Dash.pages.members) window.Dash.pages.members();
     }
 

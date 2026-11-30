@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     cookie_renew_hours: int = 2
     data_refresh_hours: int = 1
     violation_refresh_minutes: int = 10
+    shopdata_refresh_minutes: int = 60
     secret_key: str = "change-me"
     token_expire_minutes: int = 720
     init_admin_username: str = "admin"

@@ -26,7 +26,7 @@ from app.services.center_service import (
 )
 from app.services.home_service import cache_fresh as home_cache_fresh
 from app.services.home_service import next_home_wait, refresh_home
-from app.services import compensate_service, invoice_service
+from app.services import compensate_service, invoice_service, shopdata_service
 from app.services.deal_sync import ensure_deal_table, sync_yesterday
 from app.services.product_refund_rate import ensure_refund_rate_table
 from app.services.product_sync import ensure_product_table
@@ -116,6 +116,48 @@ async def _violation_once(minutes: int, trigger: str = "schedule") -> None:
     else:
         write_success(f"违规与预警 {message}")
     logger.info("违规与预警下次更新 %s", (datetime.now() + timedelta(minutes=minutes)).strftime("%Y-%m-%d %H:%M"))
+
+
+async def _shopdata_once(trigger: str) -> None:
+    write_start("店铺数据")
+    try:
+        message = await asyncio.to_thread(shopdata_service.run_cycle, trigger)
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        logger.exception("店铺数据定时拉取失败")
+        write_fail("店铺数据")
+        return
+    write_success(f"店铺数据 {message}")
+    logger.info("店铺数据下次更新 %s", shopdata_service.read_state().get("next_update") or "")
+
+
+async def _shopdata_loop() -> None:
+    """店铺数据：启动后预热一次，之后每 SHOPDATA_REFRESH_MINUTES 分钟（默认 60）把
+    昨天 / 近7天 / 近30天 × 全部店铺拉一遍写进 Redis。页面选这三个范围只读 Redis。
+
+    间隔内已经拉过而且三个范围的缓存都在就跳过这次预热，否则 20 秒后开始。
+    """
+    minutes = shopdata_service.schedule_minutes()
+    logger.info("店铺数据定时拉取已启动，预热和之后每 %s 分钟写一次 Redis", minutes)
+    write_start(f"店铺数据，20秒后预热，之后每 {minutes} 分钟")
+    if await asyncio.to_thread(shopdata_service.cache_fresh):
+        write_success(f"店铺数据 {minutes}分钟内已拉过，启动预热跳过")
+        logger.info("店铺数据 %s分钟内已拉过，启动预热跳过", minutes)
+    else:
+        await asyncio.sleep(20)
+        await _shopdata_once("warmup")
+    while True:
+        wait_seconds = float(minutes * 60)
+        nxt = str(shopdata_service.read_state().get("next_update") or "")
+        if nxt:
+            try:
+                nxt_at = datetime.strptime(nxt, "%Y-%m-%d %H:%M")
+                wait_seconds = max(5.0, (nxt_at - datetime.now()).total_seconds())
+            except ValueError:
+                wait_seconds = float(minutes * 60)
+        await asyncio.sleep(wait_seconds)
+        await _shopdata_once("schedule")
 
 
 async def _violation_loop() -> None:
@@ -439,6 +481,7 @@ async def lifespan(_: FastAPI):
     center_task = asyncio.create_task(_center_loop())
     refresh_task = asyncio.create_task(_refresh_loop())
     violation_task = asyncio.create_task(_violation_loop())
+    shopdata_task = asyncio.create_task(_shopdata_loop())
     violation_day_task = asyncio.create_task(_violation_day_loop())
     home_task = asyncio.create_task(_home_loop())
     invoice_task = asyncio.create_task(_invoice_loop())
@@ -453,6 +496,7 @@ async def lifespan(_: FastAPI):
         center_task.cancel()
         refresh_task.cancel()
         violation_task.cancel()
+        shopdata_task.cancel()
         violation_day_task.cancel()
         home_task.cancel()
         invoice_task.cancel()
