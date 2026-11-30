@@ -501,27 +501,29 @@ def run_cycle(trigger: str) -> str:
     """一轮定时拉取：今天、昨天、近 7 天、近 30 天各把全部店铺拉一遍，写进 Redis。
 
     同一时间只跑一轮；已经在跑就直接返回。返回给定时日志用的一句话。
+    running 标志无论这轮结果如何都必须放开：卡在 True 的话页面会永远显示
+    「正在拉取 0/0」，之后的每一轮也都会被当成「上一轮还没拉完」跳过。
     """
     with _CYCLE_LOCK:
         if _CYCLE.get("running"):
             return "上一轮还没拉完，这一轮跳过"
         _CYCLE.update(running=True, trigger=trigger, ranges={})
 
-    db = SessionLocal()
-    try:
-        targets, _offline = _targets(db)
-    finally:
-        db.close()
-    total = len(targets)
-    with _CYCLE_LOCK:
-        _CYCLE["ranges"] = {
-            key: {"done": 0, "total": total, "finished": False, "ok": False, "shop_count": 0, "failed_count": 0}
-            for key in RANGES
-        }
-
     parts: list[str] = []
     any_ok = False
     try:
+        db = SessionLocal()
+        try:
+            targets, _offline = _targets(db)
+        finally:
+            db.close()
+        total = len(targets)
+        with _CYCLE_LOCK:
+            _CYCLE["ranges"] = {
+                key: {"done": 0, "total": total, "finished": False, "ok": False, "shop_count": 0, "failed_count": 0}
+                for key in RANGES
+            }
+
         for key, start, end in fixed_ranges():
             state = _CYCLE["ranges"].setdefault(key, {})
             with _WARM_LOCK:
@@ -541,10 +543,13 @@ def run_cycle(trigger: str) -> str:
             if failed:
                 text += f"（{len(failed)} 家没拉到）"
             parts.append(text)
+    except Exception:
+        # 兜底记日志（带堆栈），不让一轮的失败把 running 卡死
+        _LOG.exception("店铺数据这一轮没拉完（触发：%s）", trigger)
     finally:
         with _CYCLE_LOCK:
             _CYCLE["running"] = False
-    message = "，".join(parts)
+    message = "，".join(parts) if parts else "这一轮出错，没拉成，等下一轮"
     write_state(
         last_update=_now_text(),
         next_update=next_update_text(_now_text()),
