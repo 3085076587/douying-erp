@@ -906,6 +906,73 @@
         }).join("");
     }
 
+    // ------------------------------------------------------------------
+    // 店铺明细导出：导出当前筛选和排序后的表格，所见即所得（和账户中心导出同一套做法）
+    // ------------------------------------------------------------------
+    function csvCell(value) {
+        var text = String(value == null ? "" : value);
+        return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+    }
+
+    function exportShops() {
+        if (!shopData) {
+            Dash.showToast("还没有数据", "error");
+            return;
+        }
+        var items = sortedCopy(visibleItems(shopData.items || []), shopSort);
+        if (!items.length) {
+            Dash.showToast(shopData.items && shopData.items.length ? "没有符合当前筛选的数据" : "还没有店铺数据", "error");
+            return;
+        }
+        var header = [
+            "店铺名称", "店铺ID", "负责人", "店铺状态", "状态到期时间",
+            "总分", "商品体验", "物流体验", "服务体验", "加分项", "扣分项", "登录状态",
+            "成交金额", "成交订单数", "退款率（支付时间）", "成交退款金额（支付时间）",
+            "商品品质退货率", "近30天好评率", "近30天中评率", "近30天差评率", "同步异常"
+        ];
+        var lines = [header.map(csvCell).join(",")];
+        items.forEach(function (item) {
+            var state = item.shop_state || "正常";
+            lines.push([
+                item.name || "未命名店铺",
+                item.shop_id || "",
+                item.charge_name || "",
+                state,
+                state !== "正常" ? (item.shop_state_due || "") : "",
+                item.experience_score || "",
+                item.goods_score || "",
+                item.logistics_score || "",
+                item.service_score || "",
+                item.bonus_score || "",
+                item.deduct_score || "",
+                item.login_status === "online" ? "在线" : "掉线",
+                item.pay_amount || "",
+                item.order_count || "",
+                item.refund_rate || "",
+                item.refund_amount || "",
+                item.quality_return_rate || "",
+                item.good_rate_30d || "",
+                item.mid_rate_30d || "",
+                item.bad_rate_30d || "",
+                item.sync_error || ""
+            ].map(csvCell).join(","));
+        });
+        var now = new Date();
+        var pad = function (n) { return n < 10 ? "0" + n : String(n); };
+        var stamp = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+        var blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var link = document.createElement("a");
+        link.href = url;
+        link.download = "店铺明细-" + stamp + ".csv";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    }
+
+    el("btn-export-shops").addEventListener("click", exportShops);
+
     function paintShops() {
         if (!shopData) return;
         var body = el("center-shops-tbody");

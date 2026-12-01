@@ -434,3 +434,6 @@
 @media (max-width: 1200px) {
     .deal-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+.center-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.center-pane-head .form-hint { margin: 0; }
