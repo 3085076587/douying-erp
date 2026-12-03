@@ -2353,12 +2353,23 @@
         bound = true;
     }
 
+    var columnsLoaded = false;
+    function ensureProductColumns() {
+        if (columnsLoaded) return;
+        columnsLoaded = true;
+        initProductColumns();
+    }
+
     window.Dash.loadCenter = function () {
         if (!bound) bind();
-        initProductColumns();
+        ensureProductColumns();
         showTab(tab);
         loadShops();
         loadHome();
         watchSchedule();
     };
+
+    // 页面一加载就读取列顺序：默认视图是店铺，用户不点数据中心时也要把表头重建好，
+    // 否则切到商品明细看到的是静态默认表头，刷新后像是「保存了但没变化」。
+    ensureProductColumns();
 })();
