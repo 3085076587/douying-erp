@@ -339,6 +339,60 @@
         select.innerHTML = options.join("");
         var still = rows.some(function (row) { return String(row.shop_id) === current; });
         select.value = still ? current : "";
+        syncShopPick();
+    }
+
+    // 店铺下拉：可输入店名或 ID 搜索。真正的筛选值还在隐藏的 #center-shop 上，
+    // 三个页签原来怎么筛还怎么筛，这里只负责选店和回填输入框。
+    function shopPickLabel(id) {
+        var select = el("center-shop");
+        if (!id) return "";
+        for (var i = 0; i < select.options.length; i++) {
+            if (select.options[i].value === String(id)) return select.options[i].text;
+        }
+        return "";
+    }
+
+    function syncShopPick() {
+        el("center-shop-search").value = shopPickLabel(el("center-shop").value);
+    }
+
+    function paintShopPick(keyword) {
+        var text = String(keyword || "").trim().toLowerCase();
+        var rows = [{ shop_id: "", name: "全部店铺" }].concat(shopsOfAccount());
+        var matches = rows.filter(function (row) {
+            if (!text) return true;
+            return String(row.name || "").toLowerCase().indexOf(text) >= 0
+                || String(row.shop_id || "").indexOf(text) >= 0;
+        });
+        var list = el("center-shop-list");
+        list.innerHTML = matches.length
+            ? matches.map(function (row) {
+                var id = String(row.shop_id || "");
+                return '<button type="button" class="center-shop-option' + (id === el("center-shop").value ? " is-active" : "") + '" data-shop-id="' + Dash.escapeHtml(id) + '">'
+                    + Dash.escapeHtml(row.name || id || "全部店铺")
+                    + (id ? '<span class="center-home-id">ID ' + Dash.escapeHtml(id) + "</span>" : "")
+                    + "</button>";
+            }).join("")
+            : '<div class="center-shop-option-empty">没有匹配的店铺</div>';
+        list.classList.remove("hidden");
+    }
+
+    function closeShopPick() {
+        el("center-shop-list").classList.add("hidden");
+        syncShopPick();   // 没选中就恢复原值，避免输入框和筛选不一致
+    }
+
+    function chooseShopPick(id) {
+        var select = el("center-shop");
+        id = String(id || "");
+        if (select.value !== id) {
+            select.value = id;
+            select.dispatchEvent(new Event("change"));   // 走原来的联动：重画三个页签
+        }
+        syncShopPick();
+        el("center-shop-list").classList.add("hidden");
+        el("center-shop-search").blur();
     }
 
     function visibleItems(items) {
@@ -1963,6 +2017,41 @@
             paintHome();
             if (shopData) paintShops();
             if (productData) paintProducts();
+        });
+        var shopSearch = el("center-shop-search");
+        shopSearch.addEventListener("focus", function () {
+            paintShopPick("");   // 点开先看全部，打字再过滤
+            shopSearch.select();
+        });
+        shopSearch.addEventListener("input", function () {
+            var text = shopSearch.value.trim();
+            if (!text && el("center-shop").value) {
+                el("center-shop").value = "";
+                el("center-shop").dispatchEvent(new Event("change"));
+            }
+            paintShopPick(text);
+        });
+        shopSearch.addEventListener("keydown", function (event) {
+            if (event.key === "Escape") {
+                closeShopPick();
+                shopSearch.blur();
+            } else if (event.key === "Enter") {
+                var first = el("center-shop-list").querySelector(".center-shop-option");
+                if (first) {
+                    event.preventDefault();
+                    chooseShopPick(first.getAttribute("data-shop-id"));
+                }
+            }
+        });
+        el("center-shop-list").addEventListener("mousedown", function (event) {
+            event.preventDefault();   // 点选项时别让输入框先失焦
+        });
+        el("center-shop-list").addEventListener("click", function (event) {
+            var option = event.target.closest(".center-shop-option");
+            if (option) chooseShopPick(option.getAttribute("data-shop-id"));
+        });
+        document.addEventListener("click", function (event) {
+            if (!el("center-shop-pick").contains(event.target)) closeShopPick();
         });
         el("center-product-q").addEventListener("input", function () {
             if (productData) paintProducts();

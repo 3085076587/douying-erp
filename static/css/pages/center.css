@@ -437,3 +437,52 @@
 
 .center-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .center-pane-head .form-hint { margin: 0; }
+
+/* 店铺筛选：可输入店名/ID 搜索的下拉，三个页签共用 */
+.center-shop-pick { position: relative; width: 170px; }
+.center-shop-pick > input {
+    width: 100%;
+    height: 34px;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--text);
+    font-size: 13px;
+    cursor: text;
+}
+.center-shop-pick > input::placeholder { color: var(--text-secondary); }
+.center-shop-pick > input:focus {
+    outline: none;
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px rgba(196, 92, 38, 0.12);
+}
+.center-shop-list {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 60;
+    width: 280px;
+    max-height: 320px;
+    overflow: auto;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+.center-shop-option {
+    display: block;
+    width: 100%;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+.center-shop-option:hover, .center-shop-option.is-active { background: #f5f2ee; }
+.center-shop-option .center-home-id { display: inline; margin-left: 8px; }
+.center-shop-option-empty { padding: 8px; color: var(--text-secondary); font-size: 13px; }

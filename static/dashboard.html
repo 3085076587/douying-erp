@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="/static/css/dashboard.css?v=24">
     <link rel="stylesheet" href="/static/css/pages/violations.css?v=5">
     <link rel="stylesheet" href="/static/css/pages/compensates.css?v=1">
-    <link rel="stylesheet" href="/static/css/pages/center.css?v=27">
+    <link rel="stylesheet" href="/static/css/pages/center.css?v=28">
     <link rel="stylesheet" href="/static/css/pages/shopdata.css?v=6">
 </head>
 <body>
@@ -315,9 +315,13 @@
                             <option value="停业整顿中">停业整顿中</option>
                             <option value="已清退">已清退</option>
                         </select>
-                        <select id="center-shop">
-                            <option value="">全部店铺</option>
-                        </select>
+                        <div class="center-shop-pick" id="center-shop-pick">
+                            <input id="center-shop-search" type="text" placeholder="全部店铺（可输入搜索）" autocomplete="off" title="输入店名或店铺ID搜索，选中后三个页签一起筛选">
+                            <select id="center-shop" class="hidden">
+                                <option value="">全部店铺</option>
+                            </select>
+                            <div class="center-shop-list hidden" id="center-shop-list"></div>
+                        </div>
                         <select id="center-preset">
                             <option value="realtime">实时</option>
                             <option value="1">近1天</option>
@@ -770,7 +774,7 @@
 <script src="/static/js/dashboard/invoices.js?v=2"></script>
 <script src="/static/js/dashboard/compensates.js?v=3"></script>
 <script src="/static/js/dashboard/violations.js?v=21"></script>
-<script src="/static/js/dashboard/center.js?v=59"></script>
+<script src="/static/js/dashboard/center.js?v=60"></script>
 <script src="/static/js/dashboard/shopdata.js?v=11"></script>
 <script src="/static/js/dashboard/members.js?v=3"></script>
 </body>
