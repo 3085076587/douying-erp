@@ -773,6 +773,202 @@
         "refund_order_count_1h"
     ];
 
+    // 商品明细列顺序：每个账号独立保存，实时/历史两套表头各存一份。
+    var PRODUCT_COLUMNS = {
+        live: [
+            { key: "product_name", label: "商品", sort: true },
+            { key: "name", label: "店铺", sort: true },
+            { key: "charge_name", label: "负责人" },
+            { key: "state", label: "店铺状态" },
+            { key: "user_pay_amount", label: "用户支付金额", sort: true },
+            { key: "show_user_count", label: "曝光人数", sort: true },
+            { key: "pay_amount", label: "成交金额", sort: true },
+            { key: "order_count", label: "成交订单数", sort: true },
+            { key: "ad_cost", label: "投放消耗（店铺维度）", sort: true },
+            { key: "refund_amount", label: "退款金额", sort: true },
+            { key: "refund_order_count", label: "退款订单数", sort: true },
+            { key: "refund_rate", label: "退款率", sort: true },
+            { key: "pay_user_count", label: "成交人数", sort: true },
+            { key: "avg_pay", label: "客单价", sort: true },
+            { key: "stock_count", label: "实时可售库存", sort: true },
+            { key: "net_pay_amount", label: "净成交金额", sort: true },
+            { key: "net_order_count", label: "净成交订单", sort: true },
+            { key: "refund_rate_1h", label: "1小时退款率", sort: true },
+            { key: "refund_amount_1h", label: "1小时退款金额", sort: true },
+            { key: "refund_order_count_1h", label: "1小时退款订单数", sort: true }
+        ],
+        items: [
+            { key: "product_name", label: "商品", sort: true },
+            { key: "name", label: "店铺", sort: true },
+            { key: "charge_name", label: "负责人" },
+            { key: "state", label: "店铺状态" },
+            { key: "pay_amount", label: "成交金额", sort: true },
+            { key: "order_count", label: "成交订单数", sort: true },
+            { key: "refund_rate", label: "退款率（支付时间）", sort: true },
+            { key: "refund_amount", label: "成交退款金额（支付时间）", sort: true },
+            { key: "good_rate", label: "评价好评率", sort: true }
+        ]
+    };
+    var productLayouts = { live: null, items: null };
+
+    function productColumns(view) {
+        var defaults = PRODUCT_COLUMNS[view] || [];
+        var saved = productLayouts[view];
+        if (!Array.isArray(saved) || saved.length !== defaults.length) return defaults;
+        var byKey = {};
+        defaults.forEach(function (col) { byKey[col.key] = col; });
+        var seen = {};
+        var result = [];
+        for (var i = 0; i < saved.length; i++) {
+            var col = byKey[saved[i]];
+            if (!col || seen[saved[i]]) return defaults;
+            seen[saved[i]] = true;
+            result.push(col);
+        }
+        return result;
+    }
+
+    function productColumnKeys(view) {
+        return productColumns(view).map(function (col) { return col.key; });
+    }
+
+    function buildProductHead(view) {
+        var tr = el("center-products-head-" + view);
+        if (!tr) return;
+        tr.innerHTML = productColumns(view).map(function (col) {
+            var label = Dash.escapeHtml(col.label);
+            var inner = col.sort
+                ? '<button type="button" class="center-sort" data-sort-for="products" data-sort-key="' + col.key + '" data-sort-label="' + label + '">' + label + '</button>'
+                : label;
+            return '<th draggable="true" data-col-key="' + col.key + '" title="拖动调整列顺序">'
+                + inner + '<span class="center-col-grip" aria-hidden="true">⋮⋮</span></th>';
+        }).join("");
+        bindProductDrag(tr, view);
+    }
+
+    function bindProductDrag(tr, view) {
+        if (tr._productDragBound) return;
+        tr._productDragBound = true;
+        var dragKey = null;
+        tr.addEventListener("dragstart", function (event) {
+            var th = event.target.closest ? event.target.closest("th[data-col-key]") : null;
+            if (!th) return;
+            dragKey = th.getAttribute("data-col-key");
+            event.dataTransfer.effectAllowed = "move";
+            event.dataTransfer.setData("text/plain", dragKey);
+            th.classList.add("center-col-dragging");
+        });
+        tr.addEventListener("dragend", function () {
+            tr.querySelectorAll("th").forEach(function (node) {
+                node.classList.remove("center-col-dragging", "center-col-over");
+            });
+            dragKey = null;
+        });
+        tr.addEventListener("dragover", function (event) {
+            if (!dragKey) return;
+            var th = event.target.closest ? event.target.closest("th[data-col-key]") : null;
+            if (!th) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "move";
+            tr.querySelectorAll("th.center-col-over").forEach(function (node) {
+                node.classList.remove("center-col-over");
+            });
+            if (th.getAttribute("data-col-key") !== dragKey) th.classList.add("center-col-over");
+        });
+        tr.addEventListener("drop", function (event) {
+            var th = event.target.closest ? event.target.closest("th[data-col-key]") : null;
+            if (!th || !dragKey) return;
+            event.preventDefault();
+            var targetKey = th.getAttribute("data-col-key");
+            var keys = productColumnKeys(view);
+            var from = keys.indexOf(dragKey);
+            var to = keys.indexOf(targetKey);
+            dragKey = null;
+            if (from < 0 || to < 0 || from === to) return;
+            keys.splice(from, 1);
+            keys.splice(to, 0, dragKey);
+            productLayouts[view] = keys;
+            buildProductHead(view);
+            paintSortMarks();
+            paintProducts();
+            saveProductColumns(view);
+        });
+    }
+
+    function saveProductColumns(view) {
+        Dash.request("/center/product-columns", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ view: view, columns: productColumnKeys(view) })
+        }).then(function () {
+            Dash.showToast("列顺序已保存", "success");
+        }).catch(function (err) {
+            Dash.showToast("列顺序保存失败：" + ((err && err.message) || "未知错误"), "error");
+        });
+    }
+
+    function resetProductColumns() {
+        var view = productIsLive(productData) ? "live" : "items";
+        Dash.request("/center/product-columns?view=" + encodeURIComponent(view), { method: "DELETE" })
+            .then(function (state) {
+                applyProductColumns(state);
+                paintProducts();
+                Dash.showToast("已恢复默认列顺序", "success");
+            }).catch(function (err) {
+                Dash.showToast("恢复失败：" + ((err && err.message) || "未知错误"), "error");
+            });
+    }
+
+    function applyProductColumns(state) {
+        productLayouts.live = state && Array.isArray(state.live) ? state.live : null;
+        productLayouts.items = state && Array.isArray(state.items) ? state.items : null;
+        buildProductHead("live");
+        buildProductHead("items");
+        paintSortMarks();
+    }
+
+    function initProductColumns() {
+        Dash.request("/center/product-columns").then(function (state) {
+            applyProductColumns(state);
+            if (productData) paintProducts();
+        }).catch(function () {});
+    }
+
+    function productCell(item, key) {
+        if (key === "product_name") {
+            var name = '<td class="center-product-name">' + Dash.escapeHtml(item.product_name || "—");
+            if (item.product_id) name += '<div class="center-home-id">ID ' + Dash.escapeHtml(item.product_id) + "</div>";
+            return name + "</td>";
+        }
+        if (key === "name") {
+            return '<td class="center-shop-name">' + Dash.escapeHtml(item.name || "未命名店铺")
+                + '<div class="center-home-id">' + Dash.escapeHtml(item.shop_id || "") + "</div></td>";
+        }
+        if (key === "charge_name") return "<td>" + Dash.escapeHtml(item.charge_name || "—") + "</td>";
+        if (key === "state") return shopStateCell(item);
+        return metricCell(item[key]);
+    }
+
+    function productRow(item, cols) {
+        return "<tr>" + cols.map(function (col) { return productCell(item, col.key); }).join("") + "</tr>";
+    }
+
+    function productErrorRow(item, cols, text) {
+        var meta = { product_name: 1, name: 1, charge_name: 1, state: 1 };
+        var html = "";
+        var merged = false;
+        cols.forEach(function (col) {
+            if (meta[col.key]) {
+                html += productCell(item, col.key);
+            } else if (!merged) {
+                merged = true;
+                html += '<td colspan="' + (cols.length - cols.indexOf(col)) + '" class="center-error">'
+                    + Dash.escapeHtml(text) + "</td>";
+            }
+        });
+        return "<tr>" + html + "</tr>";
+    }
+
     function metricCell(value) {
         return '<td><div class="center-shop-value">' + Dash.escapeHtml(value || "—") + "</div></td>";
     }
@@ -1178,7 +1374,8 @@
         var search = el("center-product-q");
         if (search) search.placeholder = live ? "商品名称、ID或店铺" : "商品名称或ID";
         var body = el("center-products-tbody");
-        var span = live ? 20 : 9;
+        var cols = productColumns(live ? "live" : "items");
+        var span = cols.length;
         var scoped = visibleItems(productData.items || []);
         var items = sortedCopy(matchProductSearch(scoped), productSort);
         paintSortMarks();
@@ -1203,44 +1400,13 @@
                 body.innerHTML = '<tr><td colspan="' + span + '" class="empty">当前缓存还是店铺汇总，点查询重新拉取商品</td></tr>';
                 return;
             }
-            body.innerHTML = items.map(function (item) {
-                var product = '<td class="center-product-name">' + Dash.escapeHtml(item.product_name || "—");
-                if (item.product_id) {
-                    product += '<div class="center-home-id">ID ' + Dash.escapeHtml(item.product_id) + "</div>";
-                }
-                product += "</td>";
-                var shop = '<td class="center-shop-name">' + Dash.escapeHtml(item.name || "未命名店铺")
-                    + '<div class="center-home-id">' + Dash.escapeHtml(item.shop_id || "") + "</div></td>";
-                var charge = "<td>" + Dash.escapeHtml(item.charge_name || "—") + "</td>";
-                var state = shopStateCell(item);
-                if (item.sync_error) {
-                    return "<tr>" + product + shop + charge + state + '<td colspan="16" class="center-error">' + Dash.escapeHtml(item.sync_error) + "</td></tr>";
-                }
-                return "<tr>" + product + shop + charge + state + liveMetricCells(item) + "</tr>";
-            }).join("");
-            return;
         }
         body.innerHTML = items.map(function (item) {
-            var product = '<td class="center-product-name">' + Dash.escapeHtml(item.product_name || "—");
-            if (item.product_id) {
-                product += '<div class="center-home-id">ID ' + Dash.escapeHtml(item.product_id) + "</div>";
-            }
-            product += "</td>";
-            var shop = '<td class="center-shop-name">' + Dash.escapeHtml(item.name || "未命名店铺")
-                + '<div class="center-home-id">' + Dash.escapeHtml(item.shop_id || "") + "</div></td>";
-            var charge = "<td>" + Dash.escapeHtml(item.charge_name || "—") + "</td>";
-            var state = shopStateCell(item);
             if (item.sync_error) {
                 var errorText = item.sync_error.indexOf("频繁") >= 0 ? "暂无商品数据" : item.sync_error;
-                return "<tr>" + product + shop + charge + state + '<td colspan="5" class="center-error">' + Dash.escapeHtml(errorText) + "</td></tr>";
+                return productErrorRow(item, cols, errorText);
             }
-            return "<tr>" + product + shop + charge + state
-                + '<td><div class="center-shop-value">' + Dash.escapeHtml(item.pay_amount || "—") + "</div></td>"
-                + '<td><div class="center-shop-value">' + Dash.escapeHtml(item.order_count || "—") + "</div></td>"
-                + '<td><div class="center-shop-value">' + Dash.escapeHtml(item.refund_rate || "—") + "</div></td>"
-                + '<td><div class="center-shop-value">' + Dash.escapeHtml(item.refund_amount || "—") + "</div></td>"
-                + '<td><div class="center-shop-value">' + Dash.escapeHtml(item.good_rate || "—") + "</div></td>"
-                + "</tr>";
+            return productRow(item, cols);
         }).join("");
     }
 
@@ -2164,26 +2330,29 @@
         el("deal-board").addEventListener("mouseleave", function () {
             el("deal-board").querySelectorAll(".deal-chart-wrap").forEach(hideDealTip);
         });
-        document.querySelectorAll(".center-sort").forEach(function (btn) {
-            btn.addEventListener("click", function () {
-                var table = btn.getAttribute("data-sort-for");
-                var key = btn.getAttribute("data-sort-key");
-                var state = table === "shops" ? shopSort : table === "home" ? homeSort : productSort;
-                if (state.key === key) state.dir = state.dir === "desc" ? "asc" : "desc";
-                else {
-                    state.key = key;
-                    state.dir = "desc";
-                }
-                if (table === "shops") paintShops();
-                else if (table === "home") paintHome();
-                else paintProducts();
-            });
+        document.addEventListener("click", function (event) {
+            var btn = event.target.closest ? event.target.closest(".center-sort") : null;
+            if (!btn) return;
+            var table = btn.getAttribute("data-sort-for");
+            var key = btn.getAttribute("data-sort-key");
+            var state = table === "shops" ? shopSort : table === "home" ? homeSort : productSort;
+            if (state.key === key) state.dir = state.dir === "desc" ? "asc" : "desc";
+            else {
+                state.key = key;
+                state.dir = "desc";
+            }
+            if (table === "shops") paintShops();
+            else if (table === "home") paintHome();
+            else paintProducts();
         });
+        var resetBtn = el("btn-product-columns-reset");
+        if (resetBtn) resetBtn.addEventListener("click", resetProductColumns);
         bound = true;
     }
 
     window.Dash.loadCenter = function () {
         if (!bound) bind();
+        initProductColumns();
         showTab(tab);
         loadShops();
         loadHome();

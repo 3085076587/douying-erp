@@ -1,4 +1,6 @@
 """数据总览：罗盘首页收支概况，每家店单独一份。"""
+import json
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
@@ -16,7 +18,10 @@ from app.schemas.center import (
     CenterRefreshRequest,
     CenterSchedule,
     CenterShopList,
+    ProductColumnsState,
+    ProductColumnsUpdate,
 )
+from app.models.user_product_columns import UserProductColumns
 from app.services.center_service import (
     center_schedule,
     product_progress,
@@ -201,3 +206,87 @@ def overview_refresh(
     except (ShopApiError, ShopAuthError) as exc:
         raise _shop_error(exc) from exc
     return CenterProgress.model_validate(state)
+
+
+PRODUCT_COLUMN_KEYS: dict[str, tuple[str, ...]] = {
+    "live": (
+        "product_name", "name", "charge_name", "state",
+        "user_pay_amount", "show_user_count", "pay_amount", "order_count",
+        "ad_cost", "refund_amount", "refund_order_count", "refund_rate",
+        "pay_user_count", "avg_pay", "stock_count", "net_pay_amount",
+        "net_order_count", "refund_rate_1h", "refund_amount_1h",
+        "refund_order_count_1h",
+    ),
+    "items": (
+        "product_name", "name", "charge_name", "state",
+        "pay_amount", "order_count", "refund_rate", "refund_amount", "good_rate",
+    ),
+}
+
+
+def _read_product_columns(db: Session, user_id: int) -> ProductColumnsState:
+    rows = db.query(UserProductColumns).filter(UserProductColumns.user_id == user_id).all()
+    result: dict[str, list[str] | None] = {"live": None, "items": None}
+    for row in rows:
+        allowed = PRODUCT_COLUMN_KEYS.get(row.view)
+        if not allowed:
+            continue
+        try:
+            saved = json.loads(row.columns)
+        except (TypeError, ValueError):
+            continue
+        if (
+            isinstance(saved, list)
+            and len(saved) == len(allowed)
+            and all(isinstance(key, str) for key in saved)
+            and set(saved) == set(allowed)
+        ):
+            result[row.view] = saved
+    return ProductColumnsState.model_validate(result)
+
+
+@router.get("/product-columns", response_model=ProductColumnsState, summary="读取商品明细列顺序")
+def get_product_columns(
+    db: Session = Depends(get_db),
+    user=Depends(require_section("center")),
+) -> ProductColumnsState:
+    return _read_product_columns(db, user.id)
+
+
+@router.put("/product-columns", response_model=ProductColumnsState, summary="保存商品明细列顺序")
+def save_product_columns(
+    payload: ProductColumnsUpdate,
+    db: Session = Depends(get_db),
+    user=Depends(require_section("center")),
+) -> ProductColumnsState:
+    allowed = PRODUCT_COLUMN_KEYS[payload.view]
+    columns = payload.columns
+    if len(columns) != len(allowed) or set(columns) != set(allowed):
+        raise HTTPException(status_code=400, detail="列顺序不合法")
+    row = (
+        db.query(UserProductColumns)
+        .filter(UserProductColumns.user_id == user.id, UserProductColumns.view == payload.view)
+        .first()
+    )
+    if row is None:
+        row = UserProductColumns(user_id=user.id, view=payload.view, columns="")
+        db.add(row)
+    row.columns = json.dumps(columns, ensure_ascii=False)
+    db.commit()
+    return _read_product_columns(db, user.id)
+
+
+@router.delete("/product-columns", response_model=ProductColumnsState, summary="恢复商品明细默认列顺序")
+def reset_product_columns(
+    view: str = Query(default="", max_length=16),
+    db: Session = Depends(get_db),
+    user=Depends(require_section("center")),
+) -> ProductColumnsState:
+    if view not in PRODUCT_COLUMN_KEYS:
+        raise HTTPException(status_code=400, detail="视图不合法")
+    db.query(UserProductColumns).filter(
+        UserProductColumns.user_id == user.id,
+        UserProductColumns.view == view,
+    ).delete(synchronize_session=False)
+    db.commit()
+    return _read_product_columns(db, user.id)

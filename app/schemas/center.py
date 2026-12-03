@@ -210,3 +210,13 @@ class CenterRefreshRequest(BaseModel):
     preset: str = Field(default="realtime", max_length=16)
     start: str = Field(default="", max_length=10)
     end: str = Field(default="", max_length=10)
+
+
+class ProductColumnsState(BaseModel):
+    live: list[str] | None = None
+    items: list[str] | None = None
+
+
+class ProductColumnsUpdate(BaseModel):
+    view: str = Field(pattern="^(live|items)$")
+    columns: list[str] = Field(default_factory=list, max_length=40)

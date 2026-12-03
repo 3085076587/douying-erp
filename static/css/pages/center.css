@@ -486,3 +486,26 @@
 .center-shop-option:hover, .center-shop-option.is-active { background: #f5f2ee; }
 .center-shop-option .center-home-id { display: inline; margin-left: 8px; }
 .center-shop-option-empty { padding: 8px; color: var(--text-secondary); font-size: 13px; }
+
+/* 商品明细列顺序：拖动表头调整，按账号保存 */
+.center-col-tip { color: var(--text-secondary); }
+#center-products-head-live th[draggable],
+#center-products-head-items th[draggable] {
+    position: relative;
+    cursor: grab;
+    user-select: none;
+    white-space: nowrap;
+}
+#center-products-head-live th[draggable]:active,
+#center-products-head-items th[draggable]:active { cursor: grabbing; }
+#center-products-head-live th.center-col-dragging,
+#center-products-head-items th.center-col-dragging { opacity: 0.45; }
+#center-products-head-live th.center-col-over,
+#center-products-head-items th.center-col-over { box-shadow: inset 3px 0 0 var(--primary); }
+.center-col-grip {
+    margin-left: 6px;
+    color: var(--text-secondary);
+    font-size: 11px;
+    letter-spacing: -2px;
+    opacity: 0.6;
+}
