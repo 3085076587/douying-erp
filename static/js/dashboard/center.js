@@ -883,12 +883,18 @@
             var keys = productColumnKeys(view);
             var from = keys.indexOf(dragKey);
             var to = keys.indexOf(targetKey);
+            var movedKey = dragKey;
             dragKey = null;
             if (from < 0 || to < 0 || from === to) return;
             keys.splice(from, 1);
-            keys.splice(to, 0, dragKey);
+            keys.splice(to, 0, movedKey);
             productLayouts[view] = keys;
-            buildProductHead(view);
+            // 直接移动表头节点并同步重建数据行，保证拖完当场就看到新顺序
+            var sourceTh = tr.querySelector('th[data-col-key="' + movedKey + '"]');
+            if (sourceTh && sourceTh !== th) {
+                if (from < to) th.parentNode.insertBefore(sourceTh, th.nextSibling);
+                else tr.insertBefore(sourceTh, th);
+            }
             paintSortMarks();
             paintProducts();
             saveProductColumns(view);
