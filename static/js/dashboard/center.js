@@ -900,7 +900,10 @@
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ view: view, columns: productColumnKeys(view) })
-        }).then(function () {
+        }).then(function (state) {
+            // 以数据库返回的顺序为准重新渲染，避免本地状态与保存结果不一致
+            applyProductColumns(state);
+            paintProducts();
             Dash.showToast("列顺序已保存", "success");
         }).catch(function (err) {
             Dash.showToast("列顺序保存失败：" + ((err && err.message) || "未知错误"), "error");
