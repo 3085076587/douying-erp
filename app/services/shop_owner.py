@@ -93,6 +93,18 @@ def add_charge(db: Session, name: str) -> ChargePerson:
     return person
 
 
+def delete_charge(db: Session, charge_id: int) -> str:
+    """删掉负责人，并清空他名下的店铺归属（这些店变回未分配）。返回姓名。"""
+    person = db.get(ChargePerson, charge_id)
+    if person is None:
+        raise ValueError("没有这个负责人")
+    name = person.name
+    db.execute(delete(ShopOwner).where(ShopOwner.charge_id == charge_id))
+    db.delete(person)
+    db.commit()
+    return name
+
+
 def set_charge_shops(db: Session, charge_id: int, shop_ids: list[int]) -> None:
     """换成这个人现在负责的店。没勾的店从他名下拿掉。勾了别人的店就改到他名下。"""
     person = db.get(ChargePerson, charge_id)

@@ -192,6 +192,8 @@ th.sortable.sort-desc::after { content: " ↓"; }
 #view-members td:nth-child(n+3):nth-child(-n+6) { text-align: center; }
 .charge-panel { margin-top: 16px; }
 #charge-tbody td:first-child, #charge-tbody td:nth-child(2) { white-space: normal; }
+#charge-tbody td:last-child { white-space: nowrap; }
+#charge-tbody .charge-delete { margin-left: 10px; }
 .charge-dialog { width: min(560px, 92vw); }
 .charge-list {
     max-height: 420px;

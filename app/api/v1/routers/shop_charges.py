@@ -7,7 +7,7 @@ from app.core.deps import require_account_admin
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.shop_charge import ChargeAssign, ChargeCreate, ChargePersonItem, ChargePersonList, ChargeShop, ChargeShopChoice
-from app.services.shop_owner import add_charge, list_charges, set_charge_shops
+from app.services.shop_owner import add_charge, delete_charge, list_charges, set_charge_shops
 
 router = APIRouter(prefix="/shop-charges", tags=["店铺负责人"])
 
@@ -38,6 +38,20 @@ def create_charge(
         db.rollback()
         raise HTTPException(status_code=400, detail="这个姓名已经有了")
     return ChargePersonItem(id=person.id, name=person.name, shops=[])
+
+
+@router.delete("/{charge_id}", summary="删除负责人（其名下店铺变回未分配）")
+def remove_charge(
+    charge_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_account_admin),
+) -> dict:
+    try:
+        name = delete_charge(db, charge_id)
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {"ok": True, "name": name}
 
 
 @router.put("/{charge_id}/shops", response_model=ChargePersonItem, summary="保存这个人负责的店铺")

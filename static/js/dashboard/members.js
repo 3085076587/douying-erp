@@ -65,7 +65,9 @@
             body.innerHTML = items.map(function (person) {
                 return "<tr><td>" + escapeHtml(person.name) + "</td><td>" + escapeHtml(shopText(person)) +
                     '</td><td><button type="button" class="btn" data-charge="' + person.id +
-                    '" data-charge-name="' + escapeHtml(person.name) + '">分配</button></td></tr>';
+                    '" data-charge-name="' + escapeHtml(person.name) + '">分配</button>' +
+                    '<button type="button" class="btn-row charge-delete" data-charge-delete="' + person.id +
+                    '" data-charge-name="' + escapeHtml(person.name) + '">删除</button></td></tr>';
             }).join("");
         }).catch(function (err) {
             body.innerHTML = '<tr><td colspan="3" class="empty">加载失败：' + escapeHtml(err.message) + "</td></tr>";
@@ -147,8 +149,22 @@
     });
     document.getElementById("charge-tbody").addEventListener("click", function (event) {
         var button = event.target.closest("[data-charge]");
-        if (!button) return;
-        openCharge(Number(button.getAttribute("data-charge")), button.getAttribute("data-charge-name") || "");
+        if (button) {
+            openCharge(Number(button.getAttribute("data-charge")), button.getAttribute("data-charge-name") || "");
+            return;
+        }
+        var del = event.target.closest("[data-charge-delete]");
+        if (!del || del.disabled) return;
+        var name = del.getAttribute("data-charge-name") || "这个负责人";
+        if (!window.confirm("删除负责人「" + name + "」？他名下的店铺会变回未分配，不会删除店铺本身。")) return;
+        del.disabled = true;
+        request("/shop-charges/" + del.getAttribute("data-charge-delete"), { method: "DELETE" }).then(function () {
+            showToast("已删除「" + name + "」", "success");
+            loadCharges();
+        }).catch(function (err) {
+            showToast(err.message || "删除失败", "error");
+            del.disabled = false;
+        });
     });
 
     var modal = document.getElementById("member-mask");
