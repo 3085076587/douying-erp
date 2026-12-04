@@ -22,7 +22,7 @@ def verify_password(password: str, password_hash: str) -> bool:
     return hmac.compare_digest(hash_password(password), password_hash)
 
 
-DEFAULT_MEMBER_PASSWORD = "admin123"
+DEFAULT_MEMBER_PASSWORD = "Szdjcj84654"
 MEMBER_SEEDS = (("caiwu", "财务"), ("yunying", "运营"))
 
 
@@ -79,26 +79,31 @@ def authenticate(db: Session, username: str, password: str) -> User | None:
     return user
 
 
+def password_tag(password_hash: str) -> str:
+    """令牌里携带的密码指纹：改密码后旧令牌立即失效，强制重新登录。"""
+    return hashlib.sha256(password_hash.encode()).hexdigest()[:12]
+
+
 def issue_token(user: User) -> str:
     settings = get_settings()
     expires = int(time.time()) + settings.token_expire_minutes * 60
-    payload = f"{user.id}|{user.username}|{expires}"
+    payload = f"{user.id}|{user.username}|{expires}|{password_tag(user.password_hash)}"
     signature = hmac.new(settings.secret_key.encode(), payload.encode(), hashlib.sha256).hexdigest()
     return f"{payload}|{signature}"
 
 
-def read_token(token: str) -> tuple[int, str] | None:
+def read_token(token: str) -> tuple[int, str, str] | None:
     parts = token.split("|")
-    if len(parts) != 4:
+    if len(parts) != 5:
         return None
-    user_id, username, expires, signature = parts
-    payload = f"{user_id}|{username}|{expires}"
+    user_id, username, expires, pwd_tag, signature = parts
+    payload = f"{user_id}|{username}|{expires}|{pwd_tag}"
     expected = hmac.new(get_settings().secret_key.encode(), payload.encode(), hashlib.sha256).hexdigest()
     if not hmac.compare_digest(signature, expected):
         return None
     try:
         if int(expires) < int(time.time()):
             return None
-        return int(user_id), username
+        return int(user_id), username, pwd_tag
     except ValueError:
         return None

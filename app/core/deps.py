@@ -1,4 +1,6 @@
 """从请求头读取登录令牌，并加载当前后台用户。"""
+import hmac
+
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
@@ -6,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.models.user import User
 from app.services.access import sections_of
-from app.services.auth import read_token
+from app.services.auth import password_tag, read_token
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -24,6 +26,8 @@ def get_current_user(
     user = db.get(User, parsed[0])
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="用户不存在")
+    if not hmac.compare_digest(parsed[2], password_tag(user.password_hash)):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, detail="密码已变更，请重新登录")
     return user
 
 

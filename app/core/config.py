@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     secret_key: str = "change-me"
     token_expire_minutes: int = 720
     init_admin_username: str = "admin"
-    init_admin_password: str = "admin123"
+    init_admin_password: str = "Szdjcj84654"
 
     model_config = SettingsConfigDict(
         env_file=str(_ENV_FILE),
