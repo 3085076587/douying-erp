@@ -80,25 +80,39 @@ def authenticate(db: Session, username: str, password: str) -> User | None:
 
 
 def password_tag(password_hash: str) -> str:
-    """令牌里携带的密码指纹：改密码后旧令牌立即失效，强制重新登录。"""
+    """密码指纹：12 位，嵌在令牌签名末尾，改密码后旧令牌立即失效。"""
     return hashlib.sha256(password_hash.encode()).hexdigest()[:12]
+
+
+# 签名固定 64 位：前 52 位是真正的签名，后 12 位是密码指纹。
+# 这样令牌仍是 4 段、签名仍是 64 位 hex，浏览器插件不用改。
+_SIGN_LEN = 52
+_TAG_LEN = 12
+
+
+def _sign(payload: str, pwd_tag: str, secret_key: str) -> str:
+    digest = hmac.new(secret_key.encode(), f"{payload}|{pwd_tag}".encode(), hashlib.sha256).hexdigest()
+    return digest[:_SIGN_LEN] + pwd_tag
 
 
 def issue_token(user: User) -> str:
     settings = get_settings()
     expires = int(time.time()) + settings.token_expire_minutes * 60
-    payload = f"{user.id}|{user.username}|{expires}|{password_tag(user.password_hash)}"
-    signature = hmac.new(settings.secret_key.encode(), payload.encode(), hashlib.sha256).hexdigest()
+    payload = f"{user.id}|{user.username}|{expires}"
+    signature = _sign(payload, password_tag(user.password_hash), settings.secret_key)
     return f"{payload}|{signature}"
 
 
 def read_token(token: str) -> tuple[int, str, str] | None:
     parts = token.split("|")
-    if len(parts) != 5:
+    if len(parts) != 4:
         return None
-    user_id, username, expires, pwd_tag, signature = parts
-    payload = f"{user_id}|{username}|{expires}|{pwd_tag}"
-    expected = hmac.new(get_settings().secret_key.encode(), payload.encode(), hashlib.sha256).hexdigest()
+    user_id, username, expires, signature = parts
+    if len(signature) != _SIGN_LEN + _TAG_LEN:
+        return None
+    pwd_tag = signature[_SIGN_LEN:]
+    payload = f"{user_id}|{username}|{expires}"
+    expected = _sign(payload, pwd_tag, get_settings().secret_key)
     if not hmac.compare_digest(signature, expected):
         return None
     try:

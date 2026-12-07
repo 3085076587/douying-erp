@@ -45,8 +45,7 @@ function sleep(ms) {
 
 function tokenAlive(token) {
   const parts = String(token || "").split("|");
-  // 4 段 = 旧令牌；5 段 = 带密码指纹的新令牌，两种都接受
-  if (parts.length !== 4 && parts.length !== 5) return false;
+  if (parts.length !== 4) return false;
   const expires = Number(parts[2]);
   return Number.isFinite(expires) && expires > Date.now() / 1000 + 30;
 }
