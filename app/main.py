@@ -294,23 +294,26 @@ async def _violation_day_loop() -> None:
             await asyncio.sleep(60)
 
 
-async def _deal_day_loop() -> None:
-    """成交日：每天 07:00 拉昨天。03:00 罗盘仍回日期校验失败。"""
-    logger.info("成交日已启动，每天 07:00 拉昨天")
-    write_start("成交日，每天 07:00 拉昨天")
-    while True:
-        try:
-            await asyncio.sleep(_seconds_until_clock(7, 0))
-            write_start("成交日")
-            message = await asyncio.to_thread(sync_yesterday)
-            write_success(f"成交日 {message}")
-            logger.info("成交日 %s", message)
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            logger.exception("成交日更新失败")
-            write_fail("成交日")
-            await asyncio.sleep(60)
+# 成交日改由宝塔计划任务每 2 小时调用 deal_sync.sync_yesterday，项目启动时不再跑。
+# 原因：罗盘指标卡接口出数晚，07:00 拉昨天必报「日期校验失败」且一天只跑一次不重试；
+# 改由宝塔每 2 小时触发，失败的下一次还会补，确保昨天数据最终入库。
+# async def _deal_day_loop() -> None:
+#     """成交日：每天 07:00 拉昨天。03:00 罗盘仍回日期校验失败。"""
+#     logger.info("成交日已启动，每天 07:00 拉昨天")
+#     write_start("成交日，每天 07:00 拉昨天")
+#     while True:
+#         try:
+#             await asyncio.sleep(_seconds_until_clock(7, 0))
+#             write_start("成交日")
+#             message = await asyncio.to_thread(sync_yesterday)
+#             write_success(f"成交日 {message}")
+#             logger.info("成交日 %s", message)
+#         except asyncio.CancelledError:
+#             raise
+#         except Exception:
+#             logger.exception("成交日更新失败")
+#             write_fail("成交日")
+#             await asyncio.sleep(60)
 
 
 # 商品日改由宝塔计划任务每 2 小时调用 product_sync.sync_yesterday，项目启动时不再跑。
@@ -486,7 +489,7 @@ async def lifespan(_: FastAPI):
     home_task = asyncio.create_task(_home_loop())
     invoice_task = asyncio.create_task(_invoice_loop())
     compensate_task = asyncio.create_task(_compensate_loop())
-    deal_task = asyncio.create_task(_deal_day_loop())
+    # deal_task = asyncio.create_task(_deal_day_loop())  改由宝塔计划任务 deal_sync.sync_yesterday 每 2 小时触发
     # product_day_task = asyncio.create_task(_product_day_loop())
     logger.info("%s 已启动，环境：%s", settings.app_name, settings.app_env)
     try:
@@ -501,7 +504,7 @@ async def lifespan(_: FastAPI):
         home_task.cancel()
         invoice_task.cancel()
         compensate_task.cancel()
-        deal_task.cancel()
+        # deal_task.cancel()  改由宝塔计划任务触发
         # product_day_task.cancel()
         logger.info("%s 已关闭", settings.app_name)
 
