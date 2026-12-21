@@ -22,7 +22,8 @@
         ["售后预留", "reserve_balance"],
         ["已冻结", "frozen_balance"],
         ["待结算", "pending_settle"],
-        ["千川可投", "qianchuan_balance"]
+        ["千川可投", "qianchuan_balance"],
+        ["基础保证金代缴", "deposit_base_due"]
     ];
     var DEPOSIT_SUM = [
         ["基础保证金", "deposit_base"],
@@ -79,7 +80,7 @@
 
     function loadAccounts() {
         Dash.request("/funds/accounts").then(paint).catch(function (err) {
-            var html = '<tr><td colspan="13" class="empty">' + Dash.escapeHtml(err.message) + "</td></tr>";
+            var html = '<tr><td colspan="14" class="empty">' + Dash.escapeHtml(err.message) + "</td></tr>";
             goodsBody.innerHTML = html;
             depositBody.innerHTML = '<tr><td colspan="12" class="empty">' + Dash.escapeHtml(err.message) + "</td></tr>";
         });
@@ -200,7 +201,7 @@
         var deposit = orderedFunds("deposit");
         paintSummary(fundTab === "goods" ? goods : deposit);
         if (!fundItems.length) {
-            goodsBody.innerHTML = '<tr><td colspan="13" class="empty">还没有账户数据。请先用插件添加店铺，再点拉取最新。</td></tr>';
+            goodsBody.innerHTML = '<tr><td colspan="14" class="empty">还没有账户数据。请先用插件添加店铺，再点拉取最新。</td></tr>';
             depositBody.innerHTML = '<tr><td colspan="12" class="empty">还没有账户数据。请先用插件添加店铺，再点拉取最新。</td></tr>';
             return;
         }
@@ -211,9 +212,10 @@
                 "</td><td>" + Dash.yuan(row.withdraw_balance) + "</td><td>" + Dash.yuan(row.reserve_balance) +
                 "</td><td>" + Dash.yuan(row.frozen_balance) + "</td><td>" + Dash.yuan(row.pending_settle) +
                 "</td><td>" + (row.settle_day ? Dash.escapeHtml(row.settle_day) + "天" : "—") +
-                "</td><td>" + Dash.yuan(row.qianchuan_balance) + "</td><td>" + Dash.escapeHtml(bank) +
+                "</td><td>" + Dash.yuan(row.qianchuan_balance) + "</td><td>" + Dash.yuan(row.deposit_base_due) +
+                "</td><td>" + Dash.escapeHtml(bank) +
                 "</td><td>" + withdrawCell(row) + "</td></tr>";
-        }).join("") : '<tr><td colspan="13" class="empty">没有符合搜索的店铺</td></tr>';
+        }).join("") : '<tr><td colspan="14" class="empty">没有符合搜索的店铺</td></tr>';
         depositBody.innerHTML = deposit.length ? deposit.map(function (row) {
             return "<tr>" + shopCells(row) +
                 "<td>" + Dash.yuan(row.deposit_base) + "</td><td>" + Dash.yuan(row.deposit_base_payable) +
@@ -248,7 +250,7 @@
         }
         var goodsTab = fundTab === "goods";
         var header = goodsTab
-            ? ["店铺", "法人", "登录", "总资产", "账户余额", "可提现", "售后预留", "已冻结", "待结算", "账期", "千川可投", "银行卡"]
+            ? ["店铺", "法人", "登录", "总资产", "账户余额", "可提现", "售后预留", "已冻结", "待结算", "账期", "千川可投", "基础保证金代缴", "银行卡"]
             : ["店铺", "法人", "登录", "基础保证金", "基础应缴", "基础保证金代缴", "基础可提现", "体验保证金", "体验应缴", "体验保证金代缴", "体验可提现"];
         var lines = [header.map(csvCell).join(",")];
         items.forEach(function (row) {
@@ -260,7 +262,7 @@
                     row.name || "", legal, row.login_status === "online" ? "在线" : "掉线",
                     yuanCsv(row.total_asset), yuanCsv(row.balance), yuanCsv(row.withdraw_balance),
                     yuanCsv(row.reserve_balance), yuanCsv(row.frozen_balance), yuanCsv(row.pending_settle),
-                    row.settle_day || "", yuanCsv(row.qianchuan_balance), bank
+                    row.settle_day || "", yuanCsv(row.qianchuan_balance), yuanCsv(row.deposit_base_due), bank
                 ]
                 : [
                     row.name || "", legal, row.login_status === "online" ? "在线" : "掉线",
