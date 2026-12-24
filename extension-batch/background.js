@@ -1337,6 +1337,14 @@ async function runBatch(apiBase, token, account) {
   let okCount = 0;
   let failCount = 0;
   let skipCount = 0;
+  const failList = [];
+  const noteFail = function (label, reason) {
+    failList.push(String(label) + (reason ? "（" + reason + "）" : ""));
+    failCount += 1;
+  };
+  const failNote = function () {
+    return failList.length ? "，失败店铺：" + failList.join("；") : "";
+  };
   try {
     const tab = await targetTab();
     if (!tab || !tab.id) return finish("请先打开抖店工作台再开始");
@@ -1358,14 +1366,14 @@ async function runBatch(apiBase, token, account) {
       await markBoth(cur.shopId, cur.name);
       say(cur.detail);
     } else if (cur.name || cur.shopId) {
-      failCount += 1;
+      noteFail(cur.name || cur.shopId || "当前店", cur.detail);
       await markBoth(cur.shopId, cur.name);
       say(cur.detail);
     }
 
     // 2) 打开选择店铺页，读全量名单
     let st = await openShopList(tabId);
-    if (st === "stopped") return finish("已停止：录入 " + okCount + " 家");
+    if (st === "stopped") return finish("已停止：录入 " + okCount + " 家" + failNote());
     if (st === "login") return finish("请先在抖店登录");
     if (st === "captcha") return finish("出现验证码，请自己通过后再点一次");
     if (st !== "picker") return finish("打不开店铺选择页（" + st + "），刷新后再试");
@@ -1392,12 +1400,12 @@ async function runBatch(apiBase, token, account) {
       const now = await call(tabId, "snapshot");
       if (!now || !now.picker) {
         st = await openShopList(tabId);
-        if (st === "stopped") return finish("已停止：录入 " + okCount + " 家");
-        if (st !== "picker") { failCount += 1; say("打不开选择页（" + st + "），跳过 " + shop.name); continue; }
+        if (st === "stopped") return finish("已停止：录入 " + okCount + " 家" + failNote());
+        if (st !== "picker") { noteFail(shop.name, "打不开选择页 " + st); say("打不开选择页（" + st + "），跳过 " + shop.name); continue; }
       }
       const ent = await enterShop(tabId, shop);
-      if (ent === "captcha") return finish("出现验证码，请自己通过后再点一次");
-      if (ent !== "entered") { failCount += 1; say("进不去 " + shop.name + "（" + ent + "），跳过"); continue; }
+      if (ent === "captcha") return finish("出现验证码，请自己通过后再点一次" + failNote());
+      if (ent !== "entered") { noteFail(shop.name, "进不去 " + ent); say("进不去 " + shop.name + "（" + ent + "），跳过"); continue; }
       // 强制整页刷新：切换店铺走 SPA 路由时 cookie 还是上一家的，
       // 刷新后服务端重新 Set-Cookie，店铺 ID（ecom_gray_shop_id）才是当前这家。
       try { await chrome.tabs.reload(tabId); } catch (err) { /* 标签没了就在下一轮处理 */ }
@@ -1405,14 +1413,14 @@ async function runBatch(apiBase, token, account) {
       await waitShopReady(tabId, shop.name);
       if (halt()) return finish("已停止：录入 " + okCount + " 家");
       const rec = await recordShop(tabId, apiBase, token, owner, shop);
-      if (rec.login) return finish(rec.detail);
-      if (rec.captcha) return finish(rec.detail);
+      if (rec.login) return finish(rec.detail + failNote());
+      if (rec.captcha) return finish(rec.detail + failNote());
       await markBoth(rec.shopId || shop.shop_id, rec.name || shop.name);
-      if (rec.ok) okCount += 1; else failCount += 1;
+      if (rec.ok) { okCount += 1; } else { noteFail(rec.name || shop.name, rec.detail); }
       say(rec.detail, { total: queue.length, current: i + 1 });
       await sleep(600);
     }
-    return finish("完成：录入 " + okCount + " 家，失败 " + failCount + " 家，当前店除外 " + skipCount + " 家");
+    return finish("完成：录入 " + okCount + " 家，失败 " + failCount + " 家，当前店除外 " + skipCount + " 家" + failNote());
   } catch (err) {
     console.log("[dy-batch] fail " + String((err && err.message) || err));
     return finish("批量录入失败");
