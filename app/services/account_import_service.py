@@ -18,6 +18,9 @@ from app.services.dy_client import FXG_HOST, SSO_HOST, cookie_store, dump_cookie
 _LOG = logging.getLogger("uvicorn.error")
 _FILE = Path(__file__).resolve().parent.parent.parent / "logs" / "account_import.log"
 _SHOP_ID_COOKIES = {"ecom_gray_shop_id", "SHOP_ID", "shop_id"}
+# 插件在暂停营业等状态下会把状态徽章读成「店铺名」（插件代码按约定不改）。
+# 这类词不是店名：不参与同名比对、不写库，匹配只认店铺 ID。
+_STATUS_NAMES = {"正常营业", "暂停营业", "已关店", "已清退", "营业中", "停业整顿", "登录中"}
 
 
 def _compact(value: str) -> str:
@@ -134,6 +137,8 @@ def _apply_shop(shop: Shop, body: AccountImportIn, store: dict[str, dict[str, st
 def save_import(db: Session, body: AccountImportIn) -> tuple[AccountImport, str, str]:
     names = sorted({str(item.get("name")) for item in body.cookies if item.get("name")})
     name = _shop_name(body)
+    if name in _STATUS_NAMES:
+        name = ""
     listed_id = _listed_shop_id(body)
     cookie_id = _cookie_shop_id(body)
     store = _cookie_store(body)
