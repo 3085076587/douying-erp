@@ -1088,7 +1088,8 @@ async function openShopList(tabId) {
     sawSwitch = true;
     say("点切换 " + Math.round(aim.x) + "," + Math.round(aim.y));
     await trustedClick(tabId, aim.x, aim.y);
-    await closeStray(tabId);
+    // 注意：这里不能按 Escape 关「杂层」——实测会把刚点开的「请选择店铺」弹窗一起关掉，
+    // 之后 snapshot 判不出 picker，整个批量就卡死在 no-modal。弹层互斥，打开弹窗后菜单自己会收起。
     try {
       const here = await chrome.tabs.get(tabId);
       const url = (here && here.url) || "";
@@ -1140,6 +1141,13 @@ function paint(text) {
       const seen = window.__dyBatchPaintSeq || 0;
       if (seq < seen) return "stale";
       window.__dyBatchPaintSeq = seq;
+      try {
+        var lg = [];
+        try { lg = JSON.parse(sessionStorage.getItem("dy-batch-log") || "[]") || []; } catch (e) { lg = []; }
+        lg.push(new Date().toISOString().slice(11, 23) + " " + String(message || ""));
+        if (lg.length > 500) lg = lg.slice(-500);
+        sessionStorage.setItem("dy-batch-log", JSON.stringify(lg));
+      } catch (err) { /* 日志记不上就算了 */ }
       try {
         if (running) {
           sessionStorage.setItem("dy-batch-shield", "1");
@@ -1217,9 +1225,29 @@ async function recordShop(tabId, apiBase, token, owner, fallback) {
   if (!snap) return { ok: false, detail: "没有读到当前店铺" };
   if (snap.login) return { ok: false, login: true, detail: "请先在抖店登录" };
   if (snap.captcha) return { ok: false, captcha: true, detail: "出现验证码，请自己通过后再点一次" };
+  // 店铺 ID 以最新 cookie 里的 ecom_gray_shop_id / SHOP_ID 为准：
+  // 切换店铺后 SPA 路由不重载，页面快照和旧 localStorage 里的 ID 还是上一家的，
+  // 上传会把旧店 ID 配新店名，后端按 ID 查到旧店、名字对不上就 skip「没对上店铺」。
+  // 实测 cookie 的 value 可能带引号等非数字字符（后端 isdigit 会拒），这里清洗出纯数字。
+  let cookieShopId = "";
+  const rawIds = [];
+  try {
+    const all = await chrome.cookies.getAll({ domain: STORE_DOMAIN });
+    for (const item of all) {
+      if (item.name === "ecom_gray_shop_id" || item.name === "SHOP_ID" || item.name === "shop_id") {
+        const raw = String(item.value || "");
+        rawIds.push(item.name + "=" + raw.slice(0, 24));
+        const digits = raw.replace(/["']/g, "").match(/(\d{6,20})/);
+        if (digits && !cookieShopId) cookieShopId = digits[1];
+      }
+    }
+  } catch (err) {
+    /* cookie 读不到就退回页面快照 */
+  }
   const name = String(snap.header || "").trim() || String((fallback && fallback.name) || "");
-  const shopId = String(snap.shop_id || "").trim() || String((fallback && fallback.shop_id) || "");
+  const shopId = cookieShopId || String(snap.shop_id || "").trim() || String((fallback && fallback.shop_id) || "");
   if (!name && !shopId) return { ok: false, detail: "没有读到当前店铺" };
+  say("交店铺 " + (name || "-") + " id=" + (shopId || "-") + " raw[" + rawIds.join(" ") + "]");
   try {
     const data = await upload(apiBase, token, snap, name, shopId, owner);
     const action = (data && data.action) || "";
@@ -1246,8 +1274,10 @@ async function loadDone() {
 async function enterShop(tabId, shop) {
   const pt = await call(tabId, "point", { kind: "shop", name: shop.name });
   if (pt && Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+    say("点店 " + shop.name + " @ " + Math.round(pt.x) + "," + Math.round(pt.y));
     await trustedClick(tabId, pt.x, pt.y);
   } else {
+    say("没找到店条目 " + shop.name + "（" + JSON.stringify(pt).slice(0, 120) + "），用兜底");
     await call(tabId, "enter", { name: shop.name, shop_id: shop.shop_id });
   }
   const start = Date.now();
@@ -1345,11 +1375,15 @@ async function runBatch(apiBase, token, account) {
       if (!now || !now.picker) {
         st = await openShopList(tabId);
         if (st === "stopped") return finish("已停止：录入 " + okCount + " 家");
-        if (st !== "picker") { failCount += 1; say("打不开选择页，跳过 " + shop.name); continue; }
+        if (st !== "picker") { failCount += 1; say("打不开选择页（" + st + "），跳过 " + shop.name); continue; }
       }
       const ent = await enterShop(tabId, shop);
       if (ent === "captcha") return finish("出现验证码，请自己通过后再点一次");
-      if (ent !== "entered") { failCount += 1; say("进不去 " + shop.name + "，跳过"); continue; }
+      if (ent !== "entered") { failCount += 1; say("进不去 " + shop.name + "（" + ent + "），跳过"); continue; }
+      // 强制整页刷新：切换店铺走 SPA 路由时 cookie 还是上一家的，
+      // 刷新后服务端重新 Set-Cookie，店铺 ID（ecom_gray_shop_id）才是当前这家。
+      try { await chrome.tabs.reload(tabId); } catch (err) { /* 标签没了就在下一轮处理 */ }
+      say("刷新 " + shop.name, { total: queue.length, current: i });
       await waitShopReady(tabId, shop.name);
       if (halt()) return finish("已停止：录入 " + okCount + " 家");
       const rec = await recordShop(tabId, apiBase, token, owner, shop);
