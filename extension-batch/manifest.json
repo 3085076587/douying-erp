@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "抖店批量录入",
+  "version": "1.0.0",
+  "description": "自动切换组织/店铺，逐店录入抖店 cookie（独立于获取凭证插件）。",
+  "permissions": ["cookies", "storage", "scripting", "debugger"],
+  "host_permissions": [
+    "*://*.jinritemai.com/*",
+    "*://*.douyin.com/*",
+    "*://*.bytedance.com/*",
+    "http://120.76.58.132:8082/*",
+    "http://127.0.0.1:8002/*",
+    "http://localhost:8002/*"
+  ],
+  "action": {
+    "default_title": "批量录入"
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://*.jinritemai.com/*"],
+      "js": ["panel.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
+}
