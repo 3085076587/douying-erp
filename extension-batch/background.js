@@ -1372,13 +1372,19 @@ async function runBatch(apiBase, token, account) {
     const list = await call(tabId, "list");
     const shops = (list && list.shops) || [];
     if (!shops.length) return finish("选择页没读到店铺名单");
+    // 需求：每一轮都全量重录——已录入的店同样更新 cookie，数据库里没有的就新建。
+    // 唯一排除项是「当前这家」：刚在第一步录过，而且名单里对当前店点「切换」是无效按钮。
+    const curName = (cur && cur.name) || "";
+    const curId = String((cur && cur.shopId) || "");
     const queue = shops.filter(function (s) {
-      return !done[shopKey(s.shop_id, s.name)] && !done["name:" + s.name];
+      if (curName && s.name === curName) return false;
+      if (curId && s.shop_id && String(s.shop_id) === curId) return false;
+      return true;
     });
     skipCount = shops.length - queue.length;
-    say("共 " + shops.length + " 家，待录 " + queue.length + " 家，已录跳过 " + skipCount + " 家", { total: queue.length, current: 0 });
+    say("共 " + shops.length + " 家，全部重录更新 " + queue.length + " 家", { total: queue.length, current: 0 });
 
-    // 3) 逐家切换并录入，已录过的不再点
+    // 3) 逐家切换并录入，每一家都更新 cookie
     for (let i = 0; i < queue.length; i += 1) {
       if (halt()) return finish("已停止：录入 " + okCount + " 家");
       const shop = queue[i];
@@ -1406,7 +1412,7 @@ async function runBatch(apiBase, token, account) {
       say(rec.detail, { total: queue.length, current: i + 1 });
       await sleep(600);
     }
-    return finish("完成：录入 " + okCount + " 家，失败 " + failCount + " 家，跳过已录 " + skipCount + " 家");
+    return finish("完成：录入 " + okCount + " 家，失败 " + failCount + " 家，当前店除外 " + skipCount + " 家");
   } catch (err) {
     console.log("[dy-batch] fail " + String((err && err.message) || err));
     return finish("批量录入失败");
