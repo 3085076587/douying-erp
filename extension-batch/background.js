@@ -1004,6 +1004,18 @@ async function releaseDebug(tabId) {
 
 async function openShopList(tabId) {
   if (halt()) return "stopped";
+  // 护栏：任务标签页一旦漂出商家后台（比如被重定向到官网首页），
+  // 页头上就找不到店铺入口，会一路 no-header 失败。先拉回后台首页再找。
+  try {
+    const here = await chrome.tabs.get(tabId);
+    const url = (here && here.url) || "";
+    if (url.indexOf("jinritemai.com") >= 0 && url.indexOf("/ffa/") < 0) {
+      await chrome.tabs.update(tabId, { url: "https://fxg.jinritemai.com/ffa/mshop/homepage/index" });
+      await sleep(1500);
+    }
+  } catch (err) {
+    /* 标签没了就走原有流程 */
+  }
   await ensureDebug(tabId);
   await sleep(800);
   const now = await call(tabId, "snapshot");
