@@ -30,14 +30,17 @@ def _session_shop_id(cookies: dict[str, str]) -> str:
 
 
 def _already_in_shop(cookies: dict[str, str], shop_id: str) -> bool:
+    """只是 cookie 里的标记，不代表罗盘会话真的停在这家店。只能当提示用。"""
     wanted = str(shop_id or "").strip()
     return bool(wanted) and _session_shop_id(cookies) == wanted
 
 
 def _enter_compass(cookies: dict[str, str], shop_id: str) -> None:
-    """插件交来的凭证已经停在这家店，直接用。选店会话才按名单进店。"""
-    if _already_in_shop(cookies, shop_id):
-        return
+    """每次都按名单进店。进店回执会换罗盘会话，读到哪家店全由它定。
+
+    cookie 里的 ecom_gray_shop_id 只是标记，同账号多店共用一个登录会话时，
+    罗盘会话可能停在别的店上；只有进店回执写回的会话才作数。
+    """
     enter_listed_shop(cookies, shop_id, host="compass.jinritemai.com", login_source="compass")
 
 
@@ -126,10 +129,8 @@ def _get(
     begin_date: str,
     end_date: str,
 ) -> dict:
-    """已经在这家店里就直接读。读的时候登录失效，再尝试按名单进一次。"""
-    entered = not _already_in_shop(cookies, shop_id)
-    if entered:
-        enter_listed_shop(cookies, shop_id, host="compass.jinritemai.com", login_source="compass")
+    """每次都先按名单进店再读。进店回执会换罗盘会话，读到哪家店全由它定。"""
+    enter_listed_shop(cookies, shop_id, host="compass.jinritemai.com", login_source="compass")
     try:
         return _read_card(
             cookies,
@@ -147,22 +148,6 @@ def _get(
         except ShopApiError as enter_exc:
             if "登录名单里没有这家店" in (enter_exc.message or ""):
                 raise exc from enter_exc
-            raise
-        return _read_card(
-            cookies,
-            path=path,
-            date_type=date_type,
-            begin_date=begin_date,
-            end_date=end_date,
-        )
-    except ShopAuthError as first:
-        if entered:
-            raise
-        try:
-            enter_listed_shop(cookies, shop_id, host="compass.jinritemai.com", login_source="compass")
-        except ShopApiError as exc:
-            if "登录名单里没有这家店" in (exc.message or ""):
-                raise first from exc
             raise
         return _read_card(
             cookies,
@@ -473,24 +458,9 @@ def fetch_product_list(
             start_page=start_page,
             already=already,
         )
-    except ShopAuthError as first:
-        if not _already_in_shop(cookies, shop_id):
-            raise
-        try:
-            enter_listed_shop(cookies, shop_id, host="compass.jinritemai.com", login_source="compass")
-        except ShopApiError as exc:
-            if "登录名单里没有这家店" in (exc.message or ""):
-                raise first from exc
-            raise
-        return _collect_products(
-            cookies,
-            date_type=date_type,
-            begin_date=begin_date,
-            end_date=end_date,
-            activity_id=activity_id,
-            start_page=start_page,
-            already=already,
-        )
+    except ShopAuthError:
+        # 刚进过店还提示登录失效，就是真失效了，不再重复进店。
+        raise
 
 
 def _collect_products(
@@ -565,10 +535,9 @@ def fetch_live_products(cookies: dict[str, str], shop_id: str) -> tuple[list[dic
     _enter_compass(cookies, shop_id)
     try:
         return _collect_live_products(cookies)
-    except ShopAuthError as first:
-        if not _already_in_shop(cookies, shop_id):
-            raise
-        return _reenter_live(cookies, shop_id, first)
+    except ShopAuthError:
+        # 刚进过店还提示登录失效，就是真失效了，不再重复进店。
+        raise
     except ShopApiError as exc:
         if "服务器错误" not in (exc.message or ""):
             raise
